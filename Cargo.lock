@@ -4985,6 +4985,7 @@ dependencies = [
  "tracing-subscriber",
  "ureq",
  "velopack",
+ "windows",
  "winresource",
  "zip",
 ]

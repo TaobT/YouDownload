@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LinkKind {
     Video,
     Playlist,
@@ -106,7 +106,7 @@ fn channel(path: &str) -> Option<YoutubeLink> {
     })
 }
 
-fn is_video_id(id: &str) -> bool {
+pub fn is_video_id(id: &str) -> bool {
     id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 

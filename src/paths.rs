@@ -74,6 +74,16 @@ impl AppPaths {
         self.local_dir.join("logs")
     }
 
+    /// La cola de descargas, para retomarla al volver a abrir la app.
+    pub fn queue_file(&self) -> PathBuf {
+        self.data_dir.join("queue.json")
+    }
+
+    /// Archivos a medio descargar: una carpeta por trabajo.
+    pub fn temp_dir(&self) -> PathBuf {
+        self.local_dir.join("temp")
+    }
+
     /// Herramientas que descarga la app.
     pub fn tools_dir(&self) -> PathBuf {
         self.local_dir.join("tools")

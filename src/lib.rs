@@ -2,10 +2,12 @@
 
 pub mod app;
 pub mod config;
+pub mod engine;
 pub mod gpu;
 pub mod links;
 pub mod logging;
 pub mod net;
 pub mod paths;
+pub mod platform;
 pub mod theme;
 pub mod tools;
