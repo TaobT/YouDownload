@@ -1,0 +1,21 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Herramientas descargadas para empaquetar (yt-dlp, deno, ffmpeg)
+/vendor/
+
+# Salida del empaquetado (Setup.exe, paquetes, feeds de actualización)
+/Releases/
+/dist/
+
+# Datos locales de pruebas
+/portable-data/
+*.log
+
+# Editores y sistema
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
