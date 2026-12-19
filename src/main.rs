@@ -1,13 +1,7 @@
 // En release no se abre ventana de consola.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod app;
-mod config;
-mod gpu;
-mod links;
-mod logging;
-mod paths;
-mod theme;
+use youdownload::{app, config, gpu, logging, paths};
 
 fn main() {
     // Velopack tiene que ir lo primero: atiende los hooks de instalación y actualización,

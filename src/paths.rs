@@ -23,6 +23,8 @@ pub enum InstallKind {
 #[derive(Debug, Clone)]
 pub struct AppPaths {
     pub kind: InstallKind,
+    /// Carpeta del ejecutable (en una instalación, `…\current`).
+    pub exe_dir: PathBuf,
     /// Ajustes, historial y cola. Sobreviven a actualizaciones y desinstalaciones.
     pub data_dir: PathBuf,
     /// Herramientas actualizadas, logs y caché. Se borran al desinstalar.
@@ -45,12 +47,13 @@ impl AppPaths {
 
         let paths = if let Some(root) = portable_root {
             let data = root.join("data");
-            Self { kind: InstallKind::Portable, data_dir: data.clone(), local_dir: data }
+            Self { kind: InstallKind::Portable, exe_dir: exe_dir.to_path_buf(), data_dir: data.clone(), local_dir: data }
         } else {
             let base = directories::BaseDirs::new().context("no se encontró la carpeta del usuario")?;
             let kind = if velopack_root.is_some() { InstallKind::Installed } else { InstallKind::Dev };
             Self {
                 kind,
+                exe_dir: exe_dir.to_path_buf(),
                 data_dir: base.config_dir().join(APP_ID),
                 local_dir: base.data_local_dir().join(APP_ID),
             }
@@ -71,9 +74,24 @@ impl AppPaths {
         self.local_dir.join("logs")
     }
 
-    #[allow(dead_code)] // se usa en la fase 1 (ToolManager)
+    /// Herramientas que descarga la app.
     pub fn tools_dir(&self) -> PathBuf {
         self.local_dir.join("tools")
+    }
+
+    /// Herramientas incluidas: `tools\` junto al ejecutable (instalador y portable) o, en
+    /// desarrollo, `vendor\tools` del repositorio, que rellena `cargo run --bin fetch-tools`.
+    pub fn bundled_tools_dir(&self) -> Option<PathBuf> {
+        let next_to_exe = self.exe_dir.join("tools");
+        if next_to_exe.is_dir() {
+            return Some(next_to_exe);
+        }
+        let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor").join("tools");
+        (self.kind == InstallKind::Dev && vendor.is_dir()).then_some(vendor)
+    }
+
+    pub fn tool_dirs(&self) -> crate::tools::ToolDirs {
+        crate::tools::ToolDirs { bundled: self.bundled_tools_dir(), updated: self.tools_dir() }
     }
 }
 

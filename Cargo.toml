@@ -8,9 +8,18 @@ license = "MIT"
 publish = false
 build = "build.rs"
 
+[lib]
+name = "youdownload"
+path = "src/lib.rs"
+
 [[bin]]
 name = "YouDownload"
 path = "src/main.rs"
+
+# Descarga y verifica yt-dlp, Deno y ffmpeg para empaquetarlos (lo usa scripts/release.ps1).
+[[bin]]
+name = "fetch-tools"
+path = "src/bin/fetch_tools.rs"
 
 [dependencies]
 anyhow = "1"
@@ -19,11 +28,16 @@ eframe = "0.38"
 egui = "0.38"
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
 toml = "1"
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# ureq y zip ya los usa Velopack: se reutilizan en vez de añadir reqwest + tokio.
+ureq = { version = "3", features = ["json"] }
 velopack = "1.2"
+zip = { version = "8", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 winresource = "0.1"

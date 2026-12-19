@@ -6,6 +6,7 @@ use crate::config::{AudioFormat, AudioQuality, Config, ThemePref};
 use crate::links::{self, LinkKind, YoutubeLink};
 use crate::paths::{AppPaths, InstallKind};
 use crate::theme;
+use crate::tools::{Activity, Origin, Tool, ToolManager};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -22,6 +23,7 @@ struct Notice {
 pub struct YouDownloadApp {
     paths: AppPaths,
     config: Config,
+    tools: ToolManager,
     input: String,
     queue: Vec<YoutubeLink>,
     tab: Tab,
@@ -31,7 +33,10 @@ pub struct YouDownloadApp {
 impl YouDownloadApp {
     pub fn new(cc: &eframe::CreationContext<'_>, paths: AppPaths, config: Config) -> Self {
         theme::install(&cc.egui_ctx, config.theme);
-        Self { paths, config, input: String::new(), queue: Vec::new(), tab: Tab::Queue, notice: None }
+        let ctx = cc.egui_ctx.clone();
+        let tools = ToolManager::new(paths.tool_dirs(), move || ctx.request_repaint());
+        tools.check(config.ytdlp_channel, false);
+        Self { paths, config, tools, input: String::new(), queue: Vec::new(), tab: Tab::Queue, notice: None }
     }
 
     /// Añade a la cola los enlaces que haya en `text` y deja un aviso con el resultado.
@@ -203,18 +208,63 @@ impl YouDownloadApp {
     }
 
     fn status_bar(&self, ui: &mut egui::Ui) {
+        let state = self.tools.state();
         ui.horizontal(|ui| {
-            for tool in ["yt-dlp", "Deno", "ffmpeg"] {
-                ui.label(RichText::new(format!("{tool}: pendiente")).small().weak())
-                    .on_hover_text("El gestor de herramientas llega en la fase 1");
+            let weak = ui.visuals().weak_text_color();
+            for tool in Tool::ALL {
+                let error = state.errors.get(&tool);
+                let (text, color) = match (state.activity.get(&tool), state.resolved.get(&tool)) {
+                    (Some(Activity::Checking), _) => (format!("{}: comprobando…", tool.label()), weak),
+                    (Some(Activity::Downloading { done, total }), _) => {
+                        let progress = match total {
+                            Some(t) if *t > 0 => format!("{}%", done * 100 / t),
+                            _ => format!("{:.1} MB", *done as f64 / 1e6),
+                        };
+                        (format!("{}: descargando {progress}", tool.label()), theme::accent(ui.ctx()))
+                    }
+                    (None, Some(r)) => {
+                        let version = r.version.as_deref().unwrap_or("del sistema");
+                        let color = if error.is_some() { ui.visuals().warn_fg_color } else { weak };
+                        (format!("{} {version}", tool.label()), color)
+                    }
+                    (None, None) => (format!("{}: falta", tool.label()), ui.visuals().error_fg_color),
+                };
+                let mut hover = match state.resolved.get(&tool) {
+                    Some(r) => {
+                        let origin = match r.origin {
+                            Origin::Bundled => "incluida en la app",
+                            Origin::Updated => "descargada por la app",
+                            Origin::System => "del sistema (PATH)",
+                        };
+                        format!("{origin}\n{}", r.exe.display())
+                    }
+                    None => "No está instalada. Se descargará automáticamente.".to_string(),
+                };
+                if let Some(e) = error {
+                    hover.push_str(&format!("\n\nÚltimo error: {e}"));
+                }
+                ui.label(RichText::new(text).small().color(color)).on_hover_text(hover);
             }
+
+            let button = egui::Button::new(RichText::new("Comprobar").small());
+            if ui
+                .add_enabled(!state.busy, button)
+                .on_hover_text("Buscar versiones nuevas de yt-dlp, Deno y ffmpeg")
+                .clicked()
+            {
+                self.tools.check(self.config.ytdlp_channel, true);
+            }
+            if let Some(message) = &state.message {
+                ui.label(RichText::new(message).small().color(weak));
+            }
+
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let kind = match self.paths.kind {
                     InstallKind::Installed => "instalada",
                     InstallKind::Portable => "portable",
                     InstallKind::Dev => "desarrollo",
                 };
-                ui.label(RichText::new(format!("v{} · {kind}", env!("CARGO_PKG_VERSION"))).small().weak())
+                ui.label(RichText::new(format!("v{} · {kind}", env!("CARGO_PKG_VERSION"))).small().color(weak))
                     .on_hover_text(format!("Datos: {}", self.paths.data_dir.display()));
             });
         });

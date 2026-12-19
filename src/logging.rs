@@ -7,7 +7,8 @@ use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::MakeWriterExt;
 
-const DEFAULT_FILTER: &str = "info,wgpu_core=warn,wgpu_hal=warn,naga=warn,eframe=warn,egui_wgpu=warn";
+const DEFAULT_FILTER: &str =
+    "info,wgpu_core=warn,wgpu_hal=warn,wgpu_hal::gles=error,naga=warn,eframe=warn,egui_wgpu=warn";
 
 /// Inicia los logs. Hay que conservar el guard mientras viva la app: al soltarlo se vacía el búfer.
 pub fn init(logs_dir: &Path) -> Option<WorkerGuard> {

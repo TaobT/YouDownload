@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::paths;
+use crate::tools::Channel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -110,6 +111,8 @@ pub struct Config {
     pub embed_thumbnail: bool,
     pub square_cover: bool,
     pub check_app_updates: bool,
+    /// Canal de yt-dlp: estable o nightly.
+    pub ytdlp_channel: Channel,
 }
 
 impl Default for Config {
@@ -125,6 +128,7 @@ impl Default for Config {
             embed_thumbnail: true,
             square_cover: true,
             check_app_updates: true,
+            ytdlp_channel: Channel::Stable,
         }
     }
 }
