@@ -21,7 +21,7 @@ app** y **su motor de descarga**.
 | Runtime JS | **Deno** (el que recomienda yt-dlp) |
 | Interfaz | egui / eframe 0.38 (renderer wgpu: OpenGL, con DirectX 12 de respaldo) |
 | Instalador y actualizaciones | **Velopack** (ver §3.4) |
-| Origen de actualizaciones | Carpeta local por ahora; GitHub Releases más adelante, sin tocar código |
+| Origen de actualizaciones | GitHub Releases de `TaobT/YouDownload` (repo público). Se puede cambiar al compilar o al ejecutar con `YOUDOWNLOAD_UPDATE_SOURCE` |
 | Control de versiones | git local (rama `main`); sin remoto de momento |
 
 ---
@@ -273,7 +273,8 @@ que es un Windows nuevo y desechable.
       miembros. Plugin opcional de PO tokens.
 
 ### Fase 4 — Pulido y distribución
-- [ ] Repositorio en GitHub, publicación con `vpk upload github` y GitHub Actions.
+- [x] Repositorio público en GitHub con releases (`scripts\release.ps1` + `gh release create`).
+- [ ] Publicar desde GitHub Actions.
 - [ ] Firma de código (`Setup.exe` y `.exe`) para quitar el aviso de SmartScreen.
 - [ ] ffmpeg reducido solo con lo necesario para audio, para adelgazar el instalador.
 - [ ] Adelgazar el `.exe` (15,7 MB): compilar wgpu solo con OpenGL y DirectX 12, sin Vulkan.
