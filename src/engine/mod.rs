@@ -295,7 +295,13 @@ impl Inner {
     fn tool_paths(&self) -> Option<ToolPaths> {
         let yt_dlp = self.tools.exe(Tool::YtDlp)?;
         let ffmpeg_dir = self.tools.exe(Tool::Ffmpeg)?.parent()?.to_path_buf();
-        Some(ToolPaths { yt_dlp, ffmpeg_dir: Some(ffmpeg_dir), deno: self.tools.exe(Tool::Deno) })
+        let deno = self.tools.exe(Tool::Deno);
+        // Sin Deno YouTube da menos formatos: si se está descargando, se espera a que llegue. Si
+        // no se pudo descargar, se sigue sin él.
+        if deno.is_none() && self.tools.state().busy {
+            return None;
+        }
+        Some(ToolPaths { yt_dlp, ffmpeg_dir: Some(ffmpeg_dir), deno })
     }
 
     /// Avisa a la interfaz; con `persist`, además guarda la cola.

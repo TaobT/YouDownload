@@ -1,5 +1,7 @@
 //! Ventana principal: barra para añadir enlaces, la cola y los completados.
 
+use std::time::Duration;
+
 use egui::{Align, Color32, Layout, RichText, ScrollArea, Sense, UiBuilder, vec2};
 
 use crate::config::{AudioFormat, AudioQuality, Config, ThemePref};
@@ -8,7 +10,7 @@ use crate::links::{self, LinkKind};
 use crate::paths::{AppPaths, InstallKind};
 use crate::platform;
 use crate::theme;
-use crate::tools::{Activity, Origin, Tool, ToolManager};
+use crate::tools::{Activity, Origin, Tool, ToolManager, ToolsState};
 use crate::updater::{self, Status as UpdateStatus, Updater};
 
 /// Alto fijo de cada fila de la lista: permite pintar solo las filas visibles.
@@ -50,7 +52,8 @@ impl YouDownloadApp {
     pub fn new(cc: &eframe::CreationContext<'_>, paths: AppPaths, config: Config, updater: Updater) -> Self {
         theme::install(&cc.egui_ctx, config.theme);
         let ctx = cc.egui_ctx.clone();
-        let tools = ToolManager::new(paths.tool_dirs(), move || ctx.request_repaint());
+        // El progreso llega muchas veces por segundo: basta con repintar cada ~100 ms.
+        let tools = ToolManager::new(paths.tool_dirs(), move || ctx.request_repaint_after(Duration::from_millis(100)));
         tools.check(config.ytdlp_channel, false);
         let ctx = cc.egui_ctx.clone();
         let engine = Engine::new(paths.queue_file(), paths.temp_dir(), tools.clone(), config.max_concurrent, move |after| {
@@ -378,6 +381,51 @@ impl YouDownloadApp {
         });
     }
 
+    /// Primer arranque (o herramientas borradas): la app descarga yt-dlp, ffmpeg y Deno.
+    fn tools_banner(&mut self, ui: &mut egui::Ui, state: &ToolsState) {
+        let missing: Vec<&str> = state.missing().into_iter().map(Tool::label).collect();
+        ui.horizontal(|ui| {
+            if state.busy {
+                ui.label(RichText::new("Preparando YouDownload (solo la primera vez)").strong());
+                let current = state.activity.iter().find_map(|(tool, activity)| match activity {
+                    Activity::Downloading { done, total } => Some((*tool, *done, *total)),
+                    Activity::Checking => None,
+                });
+                let (fraction, text) = match current {
+                    Some((tool, done, Some(total))) if total > 0 => (
+                        done as f32 / total as f32,
+                        format!("Descargando {} · {} de {}", tool.label(), human_bytes(done), human_bytes(total)),
+                    ),
+                    Some((tool, done, _)) => (0.0, format!("Descargando {} · {}", tool.label(), human_bytes(done))),
+                    None => (0.0, "Buscando las herramientas…".to_string()),
+                };
+                ui.add(
+                    egui::ProgressBar::new(fraction)
+                        .desired_width(300.0)
+                        .desired_height(16.0)
+                        .fill(theme::accent(ui.ctx()).gamma_multiply(0.85))
+                        .text(RichText::new(text).small().color(Color32::WHITE)),
+                );
+                ui.label(RichText::new("Puedes ir añadiendo enlaces: empezarán solos.").small().weak())
+                    .on_hover_text(format!("Faltan: {}", missing.join(", ")));
+            } else {
+                ui.label(
+                    RichText::new(format!("No se pudieron descargar: {}", missing.join(", ")))
+                        .strong()
+                        .color(ui.visuals().warn_fg_color),
+                );
+                let detail = state.errors.values().cloned().collect::<Vec<_>>().join("\n");
+                ui.label(RichText::new("Revisa tu conexión a internet y reinténtalo.").small().weak())
+                    .on_hover_text(if detail.is_empty() { "Sin detalles".to_string() } else { detail });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Reintentar").clicked() {
+                        self.tools.check(self.config.ytdlp_channel, true);
+                    }
+                });
+            }
+        });
+    }
+
     fn update_banner(&mut self, ui: &mut egui::Ui, version: &str) {
         let active = self.engine.read(|jobs| jobs.iter().filter(|j| j.state.is_active()).count());
         ui.horizontal(|ui| {
@@ -431,6 +479,16 @@ impl eframe::App for YouDownloadApp {
         egui::Panel::top("header")
             .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(margin))
             .show(ui, |ui| self.header(ui));
+        let tools_state = self.tools.state();
+        if !tools_state.missing().is_empty() {
+            egui::Panel::top("tools-setup")
+                .frame(
+                    egui::Frame::side_top_panel(ui.style())
+                        .fill(theme::accent(ui.ctx()).gamma_multiply(0.16))
+                        .inner_margin(egui::Margin::symmetric(14, 6)),
+                )
+                .show(ui, |ui| self.tools_banner(ui, &tools_state));
+        }
         if let UpdateStatus::Ready { version } = self.updater.status() {
             egui::Panel::top("update")
                 .frame(

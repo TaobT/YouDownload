@@ -96,8 +96,9 @@ impl AppPaths {
         self.local_dir.join("tools")
     }
 
-    /// Herramientas incluidas: `tools\` junto al ejecutable (instalador y portable) o, en
-    /// desarrollo, `vendor\tools` del repositorio, que rellena `cargo run --bin fetch-tools`.
+    /// Herramientas incluidas: `tools\` junto al ejecutable o, en desarrollo, `vendor\tools` del
+    /// repositorio, que rellena `cargo run --bin fetch-tools`. El instalador ya no las lleva
+    /// (Defender marcaba el Setup.exe con ellas dentro): la app las descarga en el primer arranque.
     pub fn bundled_tools_dir(&self) -> Option<PathBuf> {
         let next_to_exe = self.exe_dir.join("tools");
         if next_to_exe.is_dir() {

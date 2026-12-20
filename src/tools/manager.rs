@@ -118,7 +118,9 @@ impl ToolManager {
         let mut updated = Vec::new();
         let mut failed = Vec::new();
 
-        for tool in Tool::ALL {
+        // yt-dlp y ffmpeg primero: con esos dos ya se puede descargar (en el primer arranque, la
+        // cola empieza antes).
+        for tool in [Tool::YtDlp, Tool::Ffmpeg, Tool::Deno] {
             let have = self.lock().resolved.get(&tool).cloned();
             // Las del sistema son del usuario: no se sustituyen.
             if have.as_ref().is_some_and(|r| r.origin == Origin::System) {

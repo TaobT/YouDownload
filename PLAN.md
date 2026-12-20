@@ -243,8 +243,10 @@ que es un Windows nuevo y desechable.
 - [x] ToolManager: herramientas incluidas y actualización automática de yt-dlp.
 - [~] Ajustes persistentes y tema claro, oscuro o del sistema. *(Ventana de ajustes e idiomas:
       después de la v1.)*
-- [x] **Instalador Velopack** con todo incluido y **autoactualización** desde GitHub Releases
-      (`scripts\release.ps1`).
+- [x] **Instalador Velopack** y **autoactualización** desde GitHub Releases
+      (`scripts\release.ps1`). Desde la 1.0.1 el Setup (18 MB) no lleva las herramientas: con
+      ellas dentro (160 MB) Defender lo marcaba como `Trojan:Win32/Wacatac.B!ml` (falso positivo
+      heurístico). La app las descarga y verifica en el primer arranque.
 
 ### Fase 2 — Comodidad (v0.2)
 - [ ] Listas: elegir pistas con casillas, rangos, orden inverso, número de pista en el nombre,
