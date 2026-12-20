@@ -6,6 +6,13 @@ use anyhow::{Context, Result};
 
 pub const APP_ID: &str = "YouDownload";
 
+/// En desarrollo se usan carpetas aparte: `%LocalAppData%\YouDownload` es también donde Velopack
+/// instala la app, y el instalador se niega a usar una carpeta que ya existe. Así, además, la cola
+/// y los ajustes de pruebas no se mezclan con los de la app instalada.
+fn folder_name(kind: InstallKind) -> &'static str {
+    if kind == InstallKind::Dev { "YouDownload-dev" } else { APP_ID }
+}
+
 /// Archivos que activan el modo portable si están junto al ejecutable
 /// (o junto a la carpeta `current\` de Velopack).
 const PORTABLE_MARKERS: [&str; 2] = ["portable.txt", ".portable"];
@@ -54,8 +61,8 @@ impl AppPaths {
             Self {
                 kind,
                 exe_dir: exe_dir.to_path_buf(),
-                data_dir: base.config_dir().join(APP_ID),
-                local_dir: base.data_local_dir().join(APP_ID),
+                data_dir: base.config_dir().join(folder_name(kind)),
+                local_dir: base.data_local_dir().join(folder_name(kind)),
             }
         };
 

@@ -65,9 +65,10 @@ impl AudioFormat {
         }
     }
 
-    /// Sin pérdida o sin recodificar: la calidad no se puede elegir.
+    /// Sin pérdida o sin recodificar: la calidad no se puede elegir. Opus tampoco: YouTube ya lo
+    /// sirve en Opus y yt-dlp lo guarda tal cual, sin recodificar (es la mejor calidad posible).
     pub fn has_quality(self) -> bool {
-        !matches!(self, Self::Flac | Self::Wav | Self::Original)
+        !matches!(self, Self::Opus | Self::Flac | Self::Wav | Self::Original)
     }
 }
 

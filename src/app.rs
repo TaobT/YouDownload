@@ -9,6 +9,7 @@ use crate::paths::{AppPaths, InstallKind};
 use crate::platform;
 use crate::theme;
 use crate::tools::{Activity, Origin, Tool, ToolManager};
+use crate::updater::{self, Status as UpdateStatus, Updater};
 
 /// Alto fijo de cada fila de la lista: permite pintar solo las filas visibles.
 const ROW_H: f32 = 64.0;
@@ -27,7 +28,6 @@ enum Action {
 enum Tab {
     Queue,
     Done,
-    History,
 }
 
 struct Notice {
@@ -40,13 +40,14 @@ pub struct YouDownloadApp {
     config: Config,
     tools: ToolManager,
     engine: Engine,
+    updater: Updater,
     input: String,
     tab: Tab,
     notice: Option<Notice>,
 }
 
 impl YouDownloadApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, paths: AppPaths, config: Config) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, paths: AppPaths, config: Config, updater: Updater) -> Self {
         theme::install(&cc.egui_ctx, config.theme);
         let ctx = cc.egui_ctx.clone();
         let tools = ToolManager::new(paths.tool_dirs(), move || ctx.request_repaint());
@@ -55,7 +56,14 @@ impl YouDownloadApp {
         let engine = Engine::new(paths.queue_file(), paths.temp_dir(), tools.clone(), config.max_concurrent, move |after| {
             ctx.request_repaint_after(after)
         });
-        Self { paths, config, tools, engine, input: String::new(), tab: Tab::Queue, notice: None }
+        updater.attach(cc.egui_ctx.clone());
+        if config.check_app_updates {
+            updater.start_background_checks();
+        }
+        let notice = updater::UPDATED_TO
+            .get()
+            .map(|v| Notice { text: format!("YouDownload se ha actualizado a la versión {v}."), warning: false });
+        Self { paths, config, tools, engine, updater, input: String::new(), tab: Tab::Queue, notice }
     }
 
     /// Añade a la cola los enlaces que haya en `text` y deja un aviso con el resultado.
@@ -103,8 +111,6 @@ impl YouDownloadApp {
                     self.config.theme = next;
                     theme::apply(ui.ctx(), next);
                 }
-                ui.add_enabled(false, egui::Button::new("Ajustes"))
-                    .on_disabled_hover_text("Llega en la fase 1");
             });
         });
     }
@@ -153,7 +159,7 @@ impl YouDownloadApp {
                     });
             })
             .response
-            .on_disabled_hover_text("Este formato no tiene niveles de calidad");
+            .on_disabled_hover_text("Este formato no se recodifica: se guarda sin pérdida o tal cual lo da YouTube");
 
             ui.add_space(8.0);
             ui.label("A la vez");
@@ -208,7 +214,6 @@ impl YouDownloadApp {
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.tab, Tab::Queue, format!("Cola ({queued})"));
             ui.selectable_value(&mut self.tab, Tab::Done, format!("Completados ({done})"));
-            ui.selectable_value(&mut self.tab, Tab::History, "Historial");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 match self.tab {
                     Tab::Queue => {
@@ -254,13 +259,11 @@ impl YouDownloadApp {
                     done.sort_by_key(|j| std::cmp::Reverse((j.finished_at, j.id)));
                     done
                 }
-                Tab::History => Vec::new(),
             };
             if visible.is_empty() {
                 let text = match tab {
                     Tab::Queue => "Pega un enlace de YouTube para empezar.",
                     Tab::Done => "Aquí aparecerán las descargas terminadas.",
-                    Tab::History => "El historial llega en la fase 2.",
                 };
                 return empty_state(ui, text);
             }
@@ -338,12 +341,58 @@ impl YouDownloadApp {
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let kind = match self.paths.kind {
-                    InstallKind::Installed => "instalada",
-                    InstallKind::Portable => "portable",
-                    InstallKind::Dev => "desarrollo",
+                    InstallKind::Installed => "",
+                    InstallKind::Portable => " · portable",
+                    InstallKind::Dev => " · desarrollo",
                 };
-                ui.label(RichText::new(format!("v{} · {kind}", env!("CARGO_PKG_VERSION"))).small().color(weak))
-                    .on_hover_text(format!("Datos: {}", self.paths.data_dir.display()));
+                let version = format!("v{}{kind}", env!("CARGO_PKG_VERSION"));
+                let data = format!("Datos: {}", self.paths.data_dir.display());
+                if self.updater.is_available() {
+                    let response = ui
+                        .add(egui::Label::new(RichText::new(version).small().color(weak)).sense(Sense::click()))
+                        .on_hover_text(format!("Clic: buscar actualizaciones de YouDownload\n{data}"));
+                    if response.clicked() {
+                        self.updater.check_now();
+                    }
+                } else {
+                    ui.label(RichText::new(version).small().color(weak)).on_hover_text(data);
+                }
+                let (text, color, hover) = match self.updater.status() {
+                    UpdateStatus::Checking => ("Buscando actualización…".to_string(), weak, None),
+                    UpdateStatus::Downloading { version, percent } => {
+                        (format!("Descargando la versión {version}: {percent}%"), theme::accent(ui.ctx()), None)
+                    }
+                    UpdateStatus::UpToDate => ("Al día".to_string(), weak, None),
+                    UpdateStatus::Failed(e) => {
+                        ("No se pudo actualizar".to_string(), ui.visuals().warn_fg_color, Some(e))
+                    }
+                    _ => (String::new(), weak, None),
+                };
+                if !text.is_empty() {
+                    let label = ui.label(RichText::new(text).small().color(color));
+                    if let Some(hover) = hover {
+                        label.on_hover_text(hover);
+                    }
+                }
+            });
+        });
+    }
+
+    fn update_banner(&mut self, ui: &mut egui::Ui, version: &str) {
+        let active = self.engine.read(|jobs| jobs.iter().filter(|j| j.state.is_active()).count());
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("La versión {version} de YouDownload está lista.")).strong());
+            ui.label(RichText::new("Si no reinicias ahora, se instalará al cerrar la app.").small().weak());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let mut button = ui.button("Reiniciar ahora");
+                if active > 0 {
+                    button = button.on_hover_text(format!(
+                        "Hay {active} descargas en curso: se cortarán y seguirán solas al volver a abrir."
+                    ));
+                }
+                if button.clicked() {
+                    self.updater.restart_now();
+                }
             });
         });
     }
@@ -382,6 +431,15 @@ impl eframe::App for YouDownloadApp {
         egui::Panel::top("header")
             .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(margin))
             .show(ui, |ui| self.header(ui));
+        if let UpdateStatus::Ready { version } = self.updater.status() {
+            egui::Panel::top("update")
+                .frame(
+                    egui::Frame::side_top_panel(ui.style())
+                        .fill(theme::accent(ui.ctx()).gamma_multiply(0.16))
+                        .inner_margin(egui::Margin::symmetric(14, 6)),
+                )
+                .show(ui, |ui| self.update_banner(ui, &version));
+        }
         egui::Panel::bottom("status")
             .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(14, 4)))
             .show(ui, |ui| self.status_bar(ui));

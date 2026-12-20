@@ -1,7 +1,10 @@
 # YouDownload — Plan de diseño
 
-> Revisado el 19-12-2026. **Fase 0 hecha**: ventana, ajustes, logs, icono y detección de enlaces.
-> Medido en release: arranque en ~0,45 s, ~60 MB de RAM, 0 % de CPU en reposo, `.exe` de 15,7 MB.
+> Revisado el 19-12-2026. **v1.0.0 lista** (para compartir con amigos): gestor de herramientas,
+> motor de descarga con cola, todos los formatos, instalador Velopack y autoactualización desde
+> GitHub Releases. La vista previa con miniaturas, la ventana de ajustes y los idiomas pasan a
+> después de la v1.
+> Fase 0, medido en release: arranque en ~0,45 s, ~60 MB de RAM, 0 % de CPU en reposo.
 
 App de escritorio ligera en Rust, **solo para Windows**, que descarga el audio de vídeos y listas
 de YouTube / YouTube Music a partir de enlaces. Tiene cola, metadatos y portada. Se instala con un
@@ -225,20 +228,23 @@ que es un Windows nuevo y desechable.
 
 ## 4. Funciones
 
-### Fase 1 — MVP (v0.1)
-- [ ] Pegar uno o varios enlaces (Ctrl+V en cualquier parte o arrastrar y soltar). Detecta vídeo,
-      lista, canal o YouTube Music.
-- [ ] Vista previa: miniatura, título, canal, duración.
-- [ ] Formatos: **MP3, M4A (AAC), Opus, FLAC, WAV, OGG** y **"Original sin recodificar"**.
-- [ ] Calidad: VBR (0–9) o CBR (128/192/256/320 kbps).
-- [ ] Cola con descargas simultáneas (1–5). Muestra progreso, velocidad, tiempo restante y
+### Fase 1 — MVP (v1.0.0)
+- [x] Pegar uno o varios enlaces (Ctrl+V en cualquier parte). Detecta vídeo, lista, canal o
+      YouTube Music. *(Arrastrar y soltar: pendiente.)*
+- [ ] Vista previa: miniatura, título, canal, duración. *(Después de la v1; título, canal y
+      duración ya salen en la cola en cuanto yt-dlp los da.)*
+- [x] Formatos: **MP3, M4A (AAC), Opus, FLAC, WAV, OGG** y **"Original sin recodificar"**.
+- [x] Calidad: máxima (VBR) o 128/192/256/320 kbps. Opus, FLAC, WAV y Original no se recodifican.
+- [x] Cola con descargas simultáneas (1–5). Muestra progreso, velocidad, tiempo restante y
       tamaño. Acciones: cancelar, reintentar, quitar, abrir archivo, abrir carpeta.
-- [ ] Carpeta de destino y plantilla de nombre (`{artista} - {título}`), con nombres saneados
-      para Windows.
-- [ ] Metadatos y portada incrustados (opción de recortar la portada a cuadrado).
-- [ ] ToolManager: herramientas incluidas y actualización automática de yt-dlp.
-- [ ] Ajustes persistentes. Tema claro, oscuro o del sistema. Español e inglés.
-- [ ] **Instalador Velopack** con todo incluido y **actualización de la app** desde carpeta local.
+- [x] Carpeta de destino y plantilla de nombre (`%(artist,uploader)s - %(title)s`). *(Editarla
+      desde la interfaz llega con la ventana de ajustes.)*
+- [x] Metadatos y portada cuadrada incrustados.
+- [x] ToolManager: herramientas incluidas y actualización automática de yt-dlp.
+- [~] Ajustes persistentes y tema claro, oscuro o del sistema. *(Ventana de ajustes e idiomas:
+      después de la v1.)*
+- [x] **Instalador Velopack** con todo incluido y **autoactualización** desde GitHub Releases
+      (`scripts\release.ps1`).
 
 ### Fase 2 — Comodidad (v0.2)
 - [ ] Listas: elegir pistas con casillas, rangos, orden inverso, número de pista en el nombre,
@@ -372,12 +378,12 @@ Perfil de release: `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-leve
 
 1. **Fase 0 — Esqueleto:** proyecto `cargo` con ventana eframe, CRT estático, configuración, logs,
    icono, y `VelopackApp` desde el primer día.
-2. **Fase 1 — MVP:** ToolManager → descarga de un vídeo → cola → formatos y metadatos → ajustes
-   → scripts de empaquetado → actualización desde carpeta local → probar en Windows Sandbox →
-   **v0.1**.
+2. **Fase 1 — MVP:** ToolManager → descarga → cola → formatos y metadatos → empaquetado →
+   autoactualización → **v1.0.0**. Pendiente: vista previa con miniaturas, ventana de ajustes,
+   idiomas.
 3. **Fase 2:** listas, historial, portapapeles, notificaciones, bandeja, presets.
 4. **Fase 3:** recortes, capítulos, SponsorBlock, normalización, búsqueda, sincronizar listas.
-5. **Fase 4:** GitHub, firma de código, ffmpeg reducido.
+5. **Fase 4:** GitHub Actions, firma de código, ffmpeg reducido.
 
 ## 10. Decisiones pendientes
 

@@ -11,3 +11,4 @@ pub mod paths;
 pub mod platform;
 pub mod theme;
 pub mod tools;
+pub mod updater;

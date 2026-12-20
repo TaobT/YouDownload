@@ -1,12 +1,16 @@
 // En release no se abre ventana de consola.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use youdownload::{app, config, gpu, logging, paths};
+use youdownload::{app, config, gpu, logging, paths, updater};
 
 fn main() {
     // Velopack tiene que ir lo primero: atiende los hooks de instalación y actualización,
     // y puede cerrar o reiniciar el proceso para aplicar una actualización pendiente.
-    velopack::VelopackApp::build().run();
+    velopack::VelopackApp::build()
+        .on_restarted(|version| {
+            let _ = updater::UPDATED_TO.set(version.to_string());
+        })
+        .run();
 
     let paths = match paths::AppPaths::resolve() {
         Ok(paths) => paths,
@@ -22,6 +26,7 @@ fn main() {
     );
 
     let config = config::Config::load(&paths.config_file());
+    let updater = updater::Updater::new();
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("YouDownload")
@@ -37,12 +42,17 @@ fn main() {
     let result = eframe::run_native(
         "YouDownload",
         options,
-        Box::new(|cc| Ok(Box::new(app::YouDownloadApp::new(cc, paths, config)))),
+        Box::new({
+            let updater = updater.clone();
+            move |cc| Ok(Box::new(app::YouDownloadApp::new(cc, paths, config, updater)))
+        }),
     );
     if let Err(e) = result {
         tracing::error!("no se pudo abrir la ventana: {e}");
         fatal(&format!("No se pudo abrir la ventana:\n{e}"));
     }
+    // Si se descargó una versión nueva y no se reinició, se instala ahora, al salir.
+    updater.apply_on_exit();
     tracing::info!("YouDownload cerrado");
 }
 
